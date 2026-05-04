@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minimal Alarm</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f13;
+      color: #e8e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+    }
+
+    #clock {
+      font-size: 5rem;
+      font-weight: 200;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #date {
+      font-size: 0.9rem;
+      color: #666;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .card {
+      background: #1a1a24;
+      border: 1px solid #2a2a38;
+      border-radius: 1rem;
+      padding: 1.5rem 2rem;
+      width: 320px;
+    }
+
+    .card h2 {
+      font-size: 0.75rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #666;
+      margin-bottom: 1rem;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    input[type="time"] {
+      flex: 1;
+      background: #0f0f13;
+      border: 1px solid #2a2a38;
+      border-radius: 0.5rem;
+      color: #e8e8f0;
+      font-size: 1.4rem;
+      padding: 0.5rem 0.75rem;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    input[type="time"]:focus {
+      border-color: #5b5bff;
+    }
+
+    button {
+      background: #5b5bff;
+      color: #fff;
+      border: none;
+      border-radius: 0.5rem;
+      padding: 0.55rem 1rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: #4444dd; }
+    button:active { background: #3333bb; }
+
+    button.danger {
+      background: transparent;
+      border: 1px solid #3a2a2a;
+      color: #c06060;
+    }
+
+    button.danger:hover { background: #2a1a1a; border-color: #c06060; }
+
+    #alarm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+    }
+
+    .alarm-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f0f13;
+      border: 1px solid #2a2a38;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+    }
+
+    .alarm-item .time {
+      font-size: 1.1rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .alarm-item.ringing {
+      border-color: #5b5bff;
+      animation: pulse 0.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { box-shadow: 0 0 0 0 rgba(91, 91, 255, 0); }
+      to   { box-shadow: 0 0 0 6px rgba(91, 91, 255, 0.25); }
+    }
+
+    #snooze-bar {
+      display: none;
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #5b5bff;
+      border-radius: 2rem;
+      padding: 0.75rem 1.5rem;
+      display: none;
+      align-items: center;
+      gap: 1rem;
+      font-size: 0.9rem;
+      box-shadow: 0 8px 32px rgba(91,91,255,0.4);
+    }
+
+    #snooze-bar.visible {
+      display: flex;
+    }
+
+    #snooze-bar button {
+      background: rgba(255,255,255,0.2);
+      border-radius: 1rem;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.8rem;
+    }
+
+    #snooze-bar button:hover { background: rgba(255,255,255,0.35); }
+
+    #stop-btn {
+      background: rgba(255,255,255,0.9);
+      color: #5b5bff;
+      border-radius: 1rem;
+      padding: 0.3rem 0.8rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    #stop-btn:hover { background: #fff; }
+
+    .empty {
+      color: #444;
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 0.5rem 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="clock">00:00:00</div>
+  <div id="date"></div>
+
+  <div class="card">
+    <h2>アラーム追加</h2>
+    <div class="input-row">
+      <input type="time" id="time-input">
+      <button id="add-btn">追加</button>
+    </div>
+    <div id="alarm-list"></div>
+  </div>
+
+  <div id="snooze-bar">
+    <span id="ringing-label">アラーム!</span>
+    <button id="snooze-btn">5分後</button>
+    <button id="stop-btn">停止</button>
+  </div>
+
+  <script>
+    const clockEl = document.getElementById('clock');
+    const dateEl = document.getElementById('date');
+    const timeInput = document.getElementById('time-input');
+    const addBtn = document.getElementById('add-btn');
+    const alarmList = document.getElementById('alarm-list');
+    const snoozeBar = document.getElementById('snooze-bar');
+    const snoozeBtn = document.getElementById('snooze-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const ringingLabel = document.getElementById('ringing-label');
+
+    let alarms = JSON.parse(localStorage.getItem('alarms') || '[]');
+    let ringingId = null;
+    let audioCtx = null;
+    let ringingNodes = [];
+
+    const DAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function formatTime(date) {
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function formatDate(date) {
+      return `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日 (${DAYS[date.getDay()]})`;
+    }
+
+    function tick() {
+      const now = new Date();
+      clockEl.textContent = formatTime(now);
+      dateEl.textContent = formatDate(now);
+
+      const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      if (now.getSeconds() === 0) {
+        alarms.forEach(a => {
+          if (a.enabled && a.time === hhmm && ringingId !== a.id) {
+            ring(a);
+          }
+        });
+      }
+    }
+
+    function ring(alarm) {
+      ringingId = alarm.id;
+      ringingLabel.textContent = `${alarm.time} アラーム!`;
+      snoozeBar.classList.add('visible');
+      startBeep();
+      renderAlarms();
+    }
+
+    function stopRing() {
+      ringingId = null;
+      snoozeBar.classList.remove('visible');
+      stopBeep();
+      renderAlarms();
+    }
+
+    function startBeep() {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function beepOnce(t) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.frequency.value = 880;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(0.4, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+          osc.start(t);
+          osc.stop(t + 0.4);
+          ringingNodes.push(osc);
+        }
+        for (let i = 0; i < 20; i++) beepOnce(audioCtx.currentTime + i * 0.6);
+      } catch(e) {}
+    }
+
+    function stopBeep() {
+      try {
+        ringingNodes.forEach(n => { try { n.stop(); } catch(e) {} });
+        ringingNodes = [];
+        if (audioCtx) { audioCtx.close(); audioCtx = null; }
+      } catch(e) {}
+    }
+
+    function saveAlarms() {
+      localStorage.setItem('alarms', JSON.stringify(alarms));
+    }
+
+    function renderAlarms() {
+      if (alarms.length === 0) {
+        alarmList.innerHTML = '<div class="empty">アラームなし</div>';
+        return;
+      }
+      alarmList.innerHTML = '';
+      [...alarms].sort((a, b) => a.time.localeCompare(b.time)).forEach(alarm => {
+        const item = document.createElement('div');
+        item.className = 'alarm-item' + (alarm.id === ringingId ? ' ringing' : '');
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'time';
+        timeSpan.textContent = alarm.time;
+
+        const del = document.createElement('button');
+        del.className = 'danger';
+        del.textContent = '削除';
+        del.onclick = () => {
+          if (alarm.id === ringingId) stopRing();
+          alarms = alarms.filter(a => a.id !== alarm.id);
+          saveAlarms();
+          renderAlarms();
+        };
+
+        item.appendChild(timeSpan);
+        item.appendChild(del);
+        alarmList.appendChild(item);
+      });
+    }
+
+    addBtn.addEventListener('click', () => {
+      const t = timeInput.value;
+      if (!t) return;
+      alarms.push({ id: Date.now(), time: t, enabled: true });
+      saveAlarms();
+      renderAlarms();
+      timeInput.value = '';
+    });
+
+    snoozeBtn.addEventListener('click', () => {
+      stopRing();
+      const now = new Date();
+      now.setMinutes(now.getMinutes() + 5);
+      const snoozeTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      alarms.push({ id: Date.now(), time: snoozeTime, enabled: true });
+      saveAlarms();
+      renderAlarms();
+    });
+
+    stopBtn.addEventListener('click', stopRing);
+
+    renderAlarms();
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
